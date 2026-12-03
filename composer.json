@@ -25,10 +25,12 @@
   },
   "require": {
     "php": ">=8.0 <8.1",
+    "illuminate/cache": "^6.20",
     "illuminate/console": "^6.20",
     "illuminate/container": "^6.20",
     "illuminate/contracts": "^6.20",
     "illuminate/database": "^6.20",
+    "illuminate/events": "^6.20",
     "illuminate/support": "^6.20",
     "illuminate/validation": "^6.20"
   },
