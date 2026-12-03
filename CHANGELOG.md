@@ -11,6 +11,7 @@ All notable changes to this project are documented here.
 ### Fixed
 
 - On MariaDB 11.6 and later (`innodb_snapshot_isolation` on), two requests writing the same new key at once no longer fail with error 1020 ("Record has changed since last read"): a value write that opens its own transaction retries it in a fresh one, up to three attempts. Inside a caller's transaction the error is still rethrown, because only the caller can restart it.
+- Unique violations and MariaDB snapshot conflicts are recognized from the driver's own error (SQLSTATE, driver code and driver text) only. They were also matched against the exception message, which carries the query's bindings, so a stored key or value containing an error text could make another database error pass for a unique violation or a retryable conflict.
 - The docs now say that `DB::transaction()` and the `HasSettings` purge are atomic with the caller's writes only when the settings use the same database connection.
 
 ### Changed
