@@ -13,15 +13,17 @@ use Illuminate\Database\QueryException;
  * first read fails with it. The SQLSTATE is HY000, so Laravel does not treat
  * it as a concurrency error and never retries the transaction itself.
  *
+ * Only the driver code is read, never QueryException::getMessage(), which
+ * carries the query's bindings.
+ *
  * @internal
  */
 final class SnapshotConflict
 {
     public static function matches(QueryException $exception): bool
     {
-        $errorInfo = is_array($exception->errorInfo) ? $exception->errorInfo : [];
+        [$sqlState, $driverCode] = DriverErrorExtractor::extract($exception);
 
-        return ($errorInfo[1] ?? null) === 1020
-            || str_contains($exception->getMessage(), 'Record has changed since last read');
+        return $sqlState === 'HY000' && $driverCode === 1020;
     }
 }
