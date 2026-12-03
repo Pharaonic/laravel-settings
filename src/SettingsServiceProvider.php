@@ -21,15 +21,16 @@ class SettingsServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->loadMigrationsFrom(__DIR__.'/../database/migrations');
+        $this->loadTranslationsFrom(__DIR__.'/../resources/lang', 'settings');
 
         // Cache entries of a scope written inside a transaction are only
         // forgotten when the outermost transaction commits. ScopeCache keeps
         // no state of its own, so these listeners are safe under Octane.
-        Event::listen(TransactionCommitted::class, function (TransactionCommitted $event) {
+        Event::listen(TransactionCommitted::class, function (TransactionCommitted $event): void {
             (new ScopeCache)->committed($event->connection);
         });
 
-        Event::listen(TransactionRolledBack::class, function (TransactionRolledBack $event) {
+        Event::listen(TransactionRolledBack::class, function (TransactionRolledBack $event): void {
             (new ScopeCache)->rolledBack($event->connection);
         });
 
@@ -41,6 +42,10 @@ class SettingsServiceProvider extends ServiceProvider
             $this->publishes([
                 __DIR__.'/../database/migrations' => $this->app->databasePath('migrations'),
             ], ['pharaonic', 'laravel-settings', 'pharaonic-migrations', 'settings-migrations']);
+
+            $this->publishes([
+                __DIR__.'/../resources/lang' => lang_path('vendor/settings'),
+            ], ['pharaonic', 'laravel-settings', 'pharaonic-translations', 'settings-translations']);
 
             $this->commands([
                 MigrateLegacySettingsCommand::class,
