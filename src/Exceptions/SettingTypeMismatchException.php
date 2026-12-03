@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Pharaonic\Laravel\Settings\Exceptions;
 
 use InvalidArgumentException;
+use Pharaonic\Laravel\Settings\Support\MessageTranslator;
 
 /**
  * Thrown when a value does not match a setting's type or nullability, or a
@@ -15,34 +16,28 @@ final class SettingTypeMismatchException extends InvalidArgumentException
 {
     public static function value(string $key, string $identifier, string $type, string $given, string $policy): self
     {
-        return new self(sprintf(
-            'The setting [%s] of the [%s] scope is of type [%s] and cannot store a value of type [%s] under the [%s] casting policy.',
-            $key,
-            $identifier,
-            $type,
-            $given,
-            $policy
-        ));
+        return new self(MessageTranslator::translate('type_mismatch', [
+            'key' => $key,
+            'identifier' => $identifier,
+            'type' => $type,
+            'given' => $given,
+            'policy' => $policy,
+        ]));
     }
 
     public static function null(string $key, string $identifier): self
     {
-        return new self(sprintf(
-            'The setting [%s] of the [%s] scope is not nullable; change it with retypeValue() to store null.',
-            $key,
-            $identifier
-        ));
+        return new self(MessageTranslator::translate('not_nullable', ['key' => $key, 'identifier' => $identifier]));
     }
 
     public static function immutable(string $key, string $identifier, string $attribute, string $stored, string $given): self
     {
-        return new self(sprintf(
-            'The setting [%s] of the [%s] scope has the %s [%s]; a write cannot change it to [%s], use retypeValue() instead.',
-            $key,
-            $identifier,
-            $attribute,
-            $stored,
-            $given
-        ));
+        return new self(MessageTranslator::translate('metadata_immutable', [
+            'key' => $key,
+            'identifier' => $identifier,
+            'attribute' => MessageTranslator::attribute($attribute),
+            'stored' => $stored,
+            'given' => $given,
+        ]));
     }
 }

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Pharaonic\Laravel\Settings\Enums;
 
+use Pharaonic\Laravel\Settings\Support\MessageTranslator;
+
 /**
  * The types a setting can have, stored in the `type` column by value.
  */
@@ -41,11 +43,10 @@ enum SettingType: string
             return $type;
         }
 
-        return self::tryFrom($type) ?? throw new \InvalidArgumentException(sprintf(
-            'The setting type [%s] must be one of %s.',
-            $type,
-            implode(', ', array_map(fn (self $case): string => $case->value, self::cases()))
-        ));
+        return self::tryFrom($type) ?? throw new \InvalidArgumentException(MessageTranslator::translate('invalid_type', [
+            'type' => $type,
+            'types' => implode(', ', array_map(fn (self $case): string => $case->value, self::cases())),
+        ]));
     }
 
     /**
