@@ -4,7 +4,7 @@ Thanks for contributing to this Pharaonic package.
 
 ## Branches
 
-Each supported Laravel major has its own line: `6.x`, `7.x`, and so on up to the newest Laravel release. All lines carry the same package code; only their PHP range and Laravel constraints differ. A line only uses syntax and APIs available on the lowest PHP and Laravel version it supports. `develop` follows the newest line.
+Each supported Laravel major has its own line, from the package's documented minimum through its newest supported major. See `MAINTAINING.md` for the actual lines; a package may have an approved minimum above Laravel 6. All lines carry the same package code, with documented compatibility/tooling differences. A line only uses syntax and APIs available on its lowest supported PHP and Laravel. `develop` follows the newest line.
 
 ```text
 6.x  → Laravel 6
@@ -32,13 +32,13 @@ composer check
 
 The package expects formatting, static analysis, tests, Composer validation, and security audit to pass.
 
-The tests use in-memory SQLite. To run them against MySQL or PostgreSQL, point them at an empty database they may drop every table of:
+The tests use in-memory SQLite. To run them against MySQL, MariaDB or PostgreSQL, point them at an empty database they may drop every table of:
 
 ```bash
 SETTINGS_TEST_DB=mysql SETTINGS_TEST_DB_HOST=127.0.0.1 SETTINGS_TEST_DB_PORT=3306 SETTINGS_TEST_DB_DATABASE=settings SETTINGS_TEST_DB_USERNAME=root SETTINGS_TEST_DB_PASSWORD=secret composer test
 ```
 
-`SETTINGS_TEST_DB` is `sqlite` (default), `mysql`, or `pgsql`.
+`SETTINGS_TEST_DB` is `sqlite` (default), `mysql` (MySQL and MariaDB), or `pgsql`.
 
 ## Pull requests
 
