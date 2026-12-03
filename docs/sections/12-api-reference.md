@@ -63,7 +63,7 @@
 
 ### Exceptions
 
-All in `Pharaonic\Laravel\Settings\Exceptions`. Messages name keys, scopes and types, never values.
+All in `Pharaonic\Laravel\Settings\Exceptions`. Messages name keys, scopes and types, never values, and are translated in the current locale (English and Arabic, see [Installation](#installation)).
 
 | Exception | Extends | Thrown when |
 | --- | --- | --- |
