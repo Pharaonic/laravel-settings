@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Pharaonic\Laravel\Settings\Exceptions;
 
 use LogicException;
+use Pharaonic\Laravel\Settings\Support\MessageTranslator;
 
 /**
  * Thrown for an invalid entry in pharaonic.settings.definitions, or a stored
@@ -14,18 +15,17 @@ final class SettingDefinitionException extends LogicException
 {
     public static function invalid(string $key, string $reason): self
     {
-        return new self(sprintf('The settings definition [%s] is invalid: %s.', $key, $reason));
+        return new self(MessageTranslator::translate('definition_invalid', ['key' => $key, 'reason' => $reason]));
     }
 
     public static function conflict(string $key, string $identifier, string $attribute, string $stored, string $defined): self
     {
-        return new self(sprintf(
-            'The setting [%s] of the [%s] scope is stored with the %s [%s], but its definition declares [%s]; migrate the row with retypeValue().',
-            $key,
-            $identifier,
-            $attribute,
-            $stored,
-            $defined
-        ));
+        return new self(MessageTranslator::translate('definition_conflict', [
+            'key' => $key,
+            'identifier' => $identifier,
+            'attribute' => MessageTranslator::attribute($attribute),
+            'stored' => $stored,
+            'defined' => $defined,
+        ]));
     }
 }

@@ -16,6 +16,10 @@ dataset('service_provider_migrationTags', function () {
     return [['pharaonic'], ['laravel-settings'], ['pharaonic-migrations'], ['settings-migrations']];
 });
 
+dataset('service_provider_translationTags', function () {
+    return [['pharaonic'], ['laravel-settings'], ['pharaonic-translations'], ['settings-translations']];
+});
+
 test('it merges the configuration under pharaonic settings', function () {
     $this->assertSame('settings', config('pharaonic.settings.table'));
     $this->assertNull(config('pharaonic.settings.connection'));
@@ -41,6 +45,15 @@ test('it publishes the configuration under its tags', function (string $tag) {
 test('it publishes the migration under its tags', function (string $tag) {
     $this->assertContains(database_path('migrations'), ServiceProvider::pathsToPublish(SettingsServiceProvider::class, $tag));
 })->with('service_provider_migrationTags');
+
+test('it publishes the translations under its tags', function (string $tag) {
+    $this->assertContains(resource_path('lang/vendor/settings'), ServiceProvider::pathsToPublish(SettingsServiceProvider::class, $tag));
+})->with('service_provider_translationTags');
+
+test('it loads the translations under the settings namespace', function () {
+    $this->assertSame('Only a stored setting can be retyped.', trans('settings::messages.retype_unstored'));
+    $this->assertSame('لا يمكن تغيير نوع إعداد إلا إذا كان مخزّنًا.', trans('settings::messages.retype_unstored', [], 'ar'));
+});
 
 test('it registers the legacy migration command', function () {
     $this->assertArrayHasKey('settings:migrate-legacy', Artisan::all());
