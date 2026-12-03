@@ -11,7 +11,6 @@
   - [Fallback](#fallback)
   - [Eloquent Model](#eloquent)
   - [Caching](#caching)
-  - [Upgrading from 1.x](#upgrading)
 - API Reference
   - [Reference](#api-reference)
 - Examples
@@ -19,3 +18,5 @@
   - [Troubleshooting](#troubleshooting)
 - Community
   - [Contributors](#contributors)
+- Upgrades
+  - [Upgrade Guide](#upgrade-guide)

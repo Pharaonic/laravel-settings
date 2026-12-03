@@ -30,6 +30,9 @@ php artisan vendor:publish --tag=settings-config
 ## Usage
 
 ```php
+namespace App;
+
+use Illuminate\Database\Eloquent\Model;
 use Pharaonic\Laravel\Settings\Concerns\HasSettings;
 
 class Company extends Model
@@ -39,6 +42,13 @@ class Company extends Model
 ```
 
 ```php
+use App\Branch;
+use App\Company;
+use Pharaonic\Laravel\Settings\Models\Setting;
+
+$company = Company::find(1);                         // models using HasSettings
+$branch = Branch::find(3);
+
 settings()->setValue('site.name', 'Pharaonic');      // global, type string
 settings('checkout')->setValue('minimum', 100);      // named scope, type integer
 $company->setSetting('timezone', 'Africa/Cairo');    // model scope, written right away
