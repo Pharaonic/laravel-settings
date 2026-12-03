@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Pharaonic\Laravel\Settings;
 
 use Illuminate\Database\Events\TransactionCommitted;

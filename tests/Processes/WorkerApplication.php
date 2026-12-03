@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Pharaonic\Laravel\Settings\Tests\Processes;
 
 use Pharaonic\Laravel\Settings\Tests\TestCase;
