@@ -21,7 +21,9 @@ use Pharaonic\Laravel\Settings\Exceptions\UnsupportedSettingValueException;
 use Pharaonic\Laravel\Settings\Models\Setting;
 use Pharaonic\Laravel\Settings\Support\Definition;
 use Pharaonic\Laravel\Settings\Support\Identifier;
+use Pharaonic\Laravel\Settings\Support\MessageTranslator;
 use Pharaonic\Laravel\Settings\Support\ScopeCache;
+use Pharaonic\Laravel\Settings\Support\SnapshotConflict;
 use Pharaonic\Laravel\Settings\Support\UniqueViolation;
 use Pharaonic\Laravel\Settings\Support\ValueCodec;
 
@@ -54,6 +56,12 @@ class SettingBuilder extends Builder
     private array $fallbacks = [];
 
     /**
+     * Whether writes lock the row before reading anything, set while a
+     * transaction is retried after a snapshot conflict (see transaction()).
+     */
+    private bool $lockFirst = false;
+
+    /**
      * Scope the query to the global scope (null or Setting::GLOBAL), a named
      * scope, or a saved model ("{morph class}:{key}").
      *
@@ -62,7 +70,7 @@ class SettingBuilder extends Builder
     public function for(Model|string|null $identifier = null): static
     {
         if ($this->scopeIdentifier !== null) {
-            throw new LogicException('The settings query is already scoped to ['.$this->scopeIdentifier.'].');
+            throw new LogicException(MessageTranslator::translate('already_scoped', ['identifier' => $this->scopeIdentifier]));
         }
 
         $this->scopeIdentifier = Identifier::resolve($identifier);
@@ -313,7 +321,7 @@ class SettingBuilder extends Builder
 
         foreach (array_keys($values) as $key) {
             if (! is_string($key)) {
-                throw new InvalidSettingKeyException('setMany() takes an array keyed by setting keys; an integer key such as ['.$key.'] is refused, use setValue() for it.');
+                throw new InvalidSettingKeyException(MessageTranslator::translate('set_many_integer_key', ['key' => $key]));
             }
 
             Identifier::key($key);
@@ -358,7 +366,7 @@ class SettingBuilder extends Builder
             $row = $this->row($identifier, $key, true);
 
             if ($row === null) {
-                throw new InvalidArgumentException("The setting [{$key}] of the [{$identifier}] scope is not stored, so it cannot be retyped.");
+                throw new InvalidArgumentException(MessageTranslator::translate('retype_missing', ['key' => $key, 'identifier' => $identifier]));
             }
 
             return $row->retype($type, $nullable);
@@ -368,12 +376,16 @@ class SettingBuilder extends Builder
     /**
      * Insert the row, or update it under a row lock. A plain read decides
      * which, so a missing row takes no gap lock; an insert that loses the
-     * race to another writer updates the row that won instead.
+     * race to another writer updates the row that won instead. After a
+     * snapshot conflict the row is locked first instead, so the transaction
+     * makes no plain read that a later locking read could conflict with.
      */
     private function write(string $identifier, string $key, mixed $value, ?SettingType $type, ?bool $nullable): Setting
     {
         for ($attempt = 1; ; $attempt++) {
-            if ($this->row($identifier, $key, false) === null) {
+            $row = $this->row($identifier, $key, $this->lockFirst);
+
+            if ($row === null) {
                 $setting = new Setting;
                 $setting->identifier = $identifier;
                 $setting->key = $key;
@@ -396,7 +408,9 @@ class SettingBuilder extends Builder
                 }
             }
 
-            $row = $this->row($identifier, $key, true);
+            if ($row === null || ! $this->lockFirst) {
+                $row = $this->row($identifier, $key, true);
+            }
 
             // Deleted since the read: insert again.
             if ($row === null) {
@@ -531,7 +545,7 @@ class SettingBuilder extends Builder
             }
 
             if ($row['nullable'] !== $definition->nullable) {
-                throw SettingDefinitionException::conflict($key, $identifier, 'nullability', $row['nullable'] ? 'nullable' : 'not nullable', $definition->nullable ? 'nullable' : 'not nullable');
+                throw SettingDefinitionException::conflict($key, $identifier, 'nullability', MessageTranslator::nullability($row['nullable']), MessageTranslator::nullability($definition->nullable));
             }
         }
 
@@ -553,7 +567,7 @@ class SettingBuilder extends Builder
     private function canonical(): string
     {
         if ($this->scopeIdentifier === null) {
-            throw new UnscopedSettingQueryException('Call for() before using the settings value methods: Setting::for($identifier)->getValue($key).');
+            throw new UnscopedSettingQueryException(MessageTranslator::translate('unscoped'));
         }
 
         $query = $this->getQuery();
@@ -571,15 +585,19 @@ class SettingBuilder extends Builder
             || $this->eagerLoad !== []
             || $this->scopes !== []
             || $query->getConnection() !== $this->connection()) {
-            throw new UnscopedSettingQueryException('The settings value methods only run on a plain for() scope; use get() for a query with other constraints.');
+            throw new UnscopedSettingQueryException(MessageTranslator::translate('not_plain_scope'));
         }
 
         return $this->scopeIdentifier;
     }
 
     /**
-     * Run the callback in a transaction of the settings connection; deadlocks
-     * retry it when no outer transaction is open.
+     * Run the callback in a transaction of the settings connection. When no
+     * outer transaction is open, deadlocks and MariaDB snapshot conflicts
+     * (error 1020, see SnapshotConflict) retry it; inside a caller's
+     * transaction they are rethrown, because only the caller can restart it.
+     * A retry after a snapshot conflict locks rows before reading them, so
+     * it makes no plain read for a locking read to conflict with.
      *
      * @template TReturn
      *
@@ -590,6 +608,40 @@ class SettingBuilder extends Builder
     {
         $connection = $this->connection();
 
+        // Inside a caller's transaction a conflict is rethrown, never retried.
+        if ($connection->transactionLevel() > 0) {
+            return $this->attempt($connection, $callback);
+        }
+
+        try {
+            for ($attempt = 1; ; $attempt++) {
+                try {
+                    return $this->attempt($connection, $callback);
+                } catch (QueryException $exception) {
+                    // Laravel has rolled the transaction back.
+                    if ($attempt >= self::ATTEMPTS || ! SnapshotConflict::matches($exception)) {
+                        throw $exception;
+                    }
+
+                    $this->lockFirst = true;
+                }
+            }
+        } finally {
+            $this->lockFirst = false;
+        }
+    }
+
+    /**
+     * One transaction of the callback; Laravel retries deadlocks itself when
+     * no outer transaction is open.
+     *
+     * @template TReturn
+     *
+     * @param  callable(): TReturn  $callback
+     * @return TReturn
+     */
+    private function attempt(Connection $connection, callable $callback): mixed
+    {
         return $connection->transaction(function () use ($connection, $callback) {
             // SQLite has one writer. Two transactions that both read before
             // writing deadlock on the lock upgrade, and SQLite fails one at
@@ -611,7 +663,7 @@ class SettingBuilder extends Builder
     private static function setting(object $model): Setting
     {
         if (! $model instanceof Setting) {
-            throw new LogicException('SettingBuilder only makes Setting models.');
+            throw new LogicException(MessageTranslator::translate('builder_model'));
         }
 
         return $model;
