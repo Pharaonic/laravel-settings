@@ -15,14 +15,19 @@ use Pharaonic\Laravel\Settings\Models\Setting;
 
 /**
  * Make the next $conflicts inserts into the settings table fail with error
- * 1020 (or another error when $code says so). The returned object counts the
+ * 1020, or with the given driver error. The exception carries the insert's
+ * SQL and bindings, as a real one does. The returned object counts the
  * inserts tried.
+ *
+ * @param  array<int, mixed>|null  $errorInfo
+ * @return ArrayObject<string, int>
  */
-function snapshot_conflict_fail_inserts(int $conflicts, int $code = 1020): ArrayObject
+function snapshot_conflict_fail_inserts(int $conflicts, ?array $errorInfo = null): ArrayObject
 {
+    $errorInfo = $errorInfo ?? ['HY000', 1020, "Record has changed since last read in table 'settings'"];
     $inserts = new ArrayObject(['count' => 0]);
 
-    DB::listen(function (QueryExecuted $query) use (&$conflicts, $code, $inserts): void {
+    DB::listen(function (QueryExecuted $query) use (&$conflicts, $errorInfo, $inserts): void {
         if (stripos($query->sql, 'insert into') !== 0) {
             return;
         }
@@ -33,8 +38,11 @@ function snapshot_conflict_fail_inserts(int $conflicts, int $code = 1020): Array
             $conflicts--;
 
             throw settings_query_exception(
-                $code === 1020 ? "Record has changed since last read in table 'settings'" : 'General error',
-                ['HY000', $code, 'injected']
+                is_string($errorInfo[2]) ? $errorInfo[2] : 'injected',
+                $errorInfo,
+                $query->bindings,
+                $query->sql,
+                $query->connectionName
             );
         }
     });
@@ -92,7 +100,7 @@ test('a conflict inside the callers transaction is rethrown', function () {
 });
 
 test('other errors are not retried', function () {
-    $inserts = snapshot_conflict_fail_inserts(1, 1105);
+    $inserts = snapshot_conflict_fail_inserts(1, ['HY000', 1105, 'General error']);
 
     try {
         settings()->setValue('counter', 1);
@@ -100,4 +108,46 @@ test('other errors are not retried', function () {
     } catch (QueryException $exception) {
         $this->assertSame(1, $inserts['count']);
     }
+});
+
+test('a value imitating a snapshot conflict is not retried', function () {
+    $inserts = snapshot_conflict_fail_inserts(1, ['HY000', 1105, 'General error']);
+
+    try {
+        settings()->setValue('note', "Record has changed since last read in table 'settings'; try restarting transaction");
+        $this->fail('The error was not rethrown.');
+    } catch (QueryException $exception) {
+        $this->assertStringContainsString('Record has changed since last read', $exception->getMessage());
+        $this->assertSame(1, $inserts['count']);
+    }
+});
+
+test('a key imitating a unique violation is not taken for one', function () {
+    $inserts = snapshot_conflict_fail_inserts(1, ['23000', 19, 'NOT NULL constraint failed: settings.value']);
+
+    try {
+        settings()->setValue('UNIQUE constraint failed: settings.identifier, settings.key', 'x');
+        $this->fail('The error was not rethrown.');
+    } catch (QueryException $exception) {
+        $this->assertStringContainsString('UNIQUE constraint failed: settings.identifier', $exception->getMessage());
+        $this->assertSame(1, $inserts['count']);
+    }
+
+    $this->assertSame(0, Setting::query()->count());
+});
+
+test('keys and values carrying error texts are stored as they are', function () {
+    $texts = [
+        'UNIQUE constraint failed: settings.identifier, settings.key',
+        "Duplicate entry 'x' for key 'settings_identifier_key_unique'",
+        "Record has changed since last read in table 'settings'",
+    ];
+
+    foreach ($texts as $text) {
+        settings()->setValue($text, $text);
+        settings()->setValue($text, $text.'!');
+        $this->assertSame($text.'!', settings()->getValue($text));
+    }
+
+    $this->assertSame(3, Setting::query()->count());
 });

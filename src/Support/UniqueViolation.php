@@ -10,19 +10,25 @@ use Illuminate\Database\QueryException;
  * Recognizes a row refused by a unique index, on every supported driver and
  * Laravel line (UniqueConstraintViolationException only exists from 10.x).
  *
+ * Only the driver's own error (SQLSTATE, driver code, driver text) is read,
+ * never QueryException::getMessage(): Laravel appends the SQL and its
+ * bindings there, so a stored key or value could imitate any error text.
+ *
  * @internal
  */
 final class UniqueViolation
 {
     public static function matches(QueryException $exception): bool
     {
-        $errorInfo = is_array($exception->errorInfo) ? $exception->errorInfo : [];
-        $sqlState = isset($errorInfo[0]) && is_string($errorInfo[0]) ? $errorInfo[0] : (string) $exception->getCode();
-        $driverCode = $errorInfo[1] ?? null;
+        [$sqlState, $driverCode, $driverMessage] = DriverErrorExtractor::extract($exception);
 
         // PostgreSQL: unique_violation.
         if ($sqlState === '23505') {
             return true;
+        }
+
+        if ($sqlState !== '23000') {
+            return false;
         }
 
         // MySQL and MariaDB: ER_DUP_ENTRY, ER_DUP_ENTRY_WITH_KEY_NAME.
@@ -31,7 +37,9 @@ final class UniqueViolation
             return true;
         }
 
-        // SQLite reports every constraint failure as code 19.
-        return str_contains($exception->getMessage(), 'UNIQUE constraint failed');
+        // SQLite: SQLITE_CONSTRAINT (19, or SQLITE_CONSTRAINT_UNIQUE 2067 with
+        // extended codes) covers every constraint, so its own text decides.
+        return in_array($driverCode, [19, 2067], true)
+            && str_starts_with($driverMessage, 'UNIQUE constraint failed: ');
     }
 }
