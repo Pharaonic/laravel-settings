@@ -17,6 +17,7 @@ use Pharaonic\Laravel\Settings\Exceptions\SettingDefinitionException;
 use Pharaonic\Laravel\Settings\Exceptions\SettingTypeMismatchException;
 use Pharaonic\Laravel\Settings\Support\Definition;
 use Pharaonic\Laravel\Settings\Support\Identifier;
+use Pharaonic\Laravel\Settings\Support\MessageTranslator;
 use Pharaonic\Laravel\Settings\Support\ScopeCache;
 use Pharaonic\Laravel\Settings\Support\TypeNormalizer;
 use Pharaonic\Laravel\Settings\Support\ValueCodec;
@@ -157,7 +158,7 @@ class Setting extends Model
     public function retype(string $type, ?bool $nullable = null): static
     {
         if (! $this->exists) {
-            throw new LogicException('Only a stored setting can be retyped.');
+            throw new LogicException(MessageTranslator::translate('retype_unstored'));
         }
 
         self::assertType($type);
@@ -209,10 +210,7 @@ class Setting extends Model
      */
     public static function otherScope(string $identifier): InvalidIdentifierException
     {
-        return new InvalidIdentifierException(sprintf(
-            'A setting made by the [%s] scope cannot be saved with another identifier.',
-            $identifier
-        ));
+        return new InvalidIdentifierException(MessageTranslator::translate('other_scope', ['identifier' => $identifier]));
     }
 
     /**
@@ -228,7 +226,7 @@ class Setting extends Model
         $key = Identifier::key($this->settingKey());
 
         if ($this->exists && ($this->isDirty('identifier') || $this->isDirty('key'))) {
-            throw new LogicException("The identifier and key of the stored setting [{$key}] cannot change; create another setting instead.");
+            throw new LogicException(MessageTranslator::translate('identity_immutable', ['key' => $key]));
         }
 
         if ($this->restrictedScope !== null && $identifier !== $this->restrictedScope) {
@@ -259,7 +257,7 @@ class Setting extends Model
             }
 
             if ($nullable !== null && $nullable !== $storedNullable) {
-                throw SettingTypeMismatchException::immutable($key, $identifier, 'nullability', self::flag($storedNullable), self::flag($nullable));
+                throw SettingTypeMismatchException::immutable($key, $identifier, 'nullability', MessageTranslator::nullability($storedNullable), MessageTranslator::nullability($nullable));
             }
         }
 
@@ -269,7 +267,7 @@ class Setting extends Model
             }
 
             if ($nullable !== null && $nullable !== $definition->nullable) {
-                throw SettingDefinitionException::conflict($key, $identifier, 'nullability', self::flag($nullable), self::flag($definition->nullable));
+                throw SettingDefinitionException::conflict($key, $identifier, 'nullability', MessageTranslator::nullability($nullable), MessageTranslator::nullability($definition->nullable));
             }
 
             $type = $definition->type;
@@ -287,7 +285,7 @@ class Setting extends Model
 
             if ($type === null) {
                 // Unreachable: the codec only stores supported values.
-                throw new LogicException("The setting [{$key}] has a value of no supported type.");
+                throw new LogicException(MessageTranslator::translate('no_supported_type', ['key' => $key]));
             }
 
             $value = TypeNormalizer::normalize($value, $type, Definition::policy($definition), $key, $identifier);
@@ -336,16 +334,10 @@ class Setting extends Model
     private static function assertType(string $type): void
     {
         if (! SettingType::isValid($type)) {
-            throw new InvalidArgumentException(sprintf(
-                'The setting type [%s] must be one of %s.',
-                $type,
-                implode(', ', SettingType::all())
-            ));
+            throw new InvalidArgumentException(MessageTranslator::translate('invalid_type', [
+                'type' => $type,
+                'types' => implode(', ', SettingType::all()),
+            ]));
         }
-    }
-
-    private static function flag(bool $value): string
-    {
-        return $value ? 'nullable' : 'not nullable';
     }
 }
