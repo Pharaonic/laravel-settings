@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use Pharaonic\Laravel\Settings\Models\Setting;
 use Symfony\Component\Process\Process;
 
