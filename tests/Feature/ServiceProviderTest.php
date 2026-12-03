@@ -8,6 +8,22 @@ use Illuminate\Support\ServiceProvider;
 use Pharaonic\Laravel\Settings\Builders\SettingBuilder;
 use Pharaonic\Laravel\Settings\SettingsServiceProvider;
 
+/**
+ * The paths published under the tag, with one directory separator: on
+ * Windows a path built by the framework may mix / and \.
+ *
+ * @return list<string>
+ */
+function service_provider_published(string $tag): array
+{
+    return array_map('service_provider_path', array_values(ServiceProvider::pathsToPublish(SettingsServiceProvider::class, $tag)));
+}
+
+function service_provider_path(string $path): string
+{
+    return str_replace('\\', '/', $path);
+}
+
 dataset('service_provider_configTags', function () {
     return [['pharaonic'], ['laravel-settings'], ['pharaonic-config'], ['settings-config']];
 });
@@ -39,15 +55,15 @@ test('it loads the migration without publishing it', function () {
 });
 
 test('it publishes the configuration under its tags', function (string $tag) {
-    $this->assertContains(config_path('pharaonic/settings.php'), ServiceProvider::pathsToPublish(SettingsServiceProvider::class, $tag));
+    $this->assertContains(service_provider_path(config_path('pharaonic/settings.php')), service_provider_published($tag));
 })->with('service_provider_configTags');
 
 test('it publishes the migration under its tags', function (string $tag) {
-    $this->assertContains(database_path('migrations'), ServiceProvider::pathsToPublish(SettingsServiceProvider::class, $tag));
+    $this->assertContains(service_provider_path(database_path('migrations')), service_provider_published($tag));
 })->with('service_provider_migrationTags');
 
 test('it publishes the translations under its tags', function (string $tag) {
-    $this->assertContains(resource_path('lang/vendor/settings'), ServiceProvider::pathsToPublish(SettingsServiceProvider::class, $tag));
+    $this->assertContains(service_provider_path(resource_path('lang/vendor/settings')), service_provider_published($tag));
 })->with('service_provider_translationTags');
 
 test('it loads the translations under the settings namespace', function () {
