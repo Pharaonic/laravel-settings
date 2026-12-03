@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Pharaonic\Laravel\Settings\Tests\Feature;
 
 use Pharaonic\Laravel\Settings\Models\Setting;
