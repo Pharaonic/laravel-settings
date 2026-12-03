@@ -2,6 +2,29 @@
 
 All notable changes to this project are documented here.
 
+## 10.1.0 - Unreleased
+
+### Added
+
+- English and Arabic translations of every package message: exception messages, the migration's refusal and the `settings:migrate-legacy` output, under the `settings::messages` namespace in the current locale. Publish them with `php artisan vendor:publish --tag=settings-translations` (also in the `pharaonic` and `laravel-settings` tags, and `pharaonic-translations`) to override them.
+
+### Fixed
+
+- On MariaDB 11.6 and later (`innodb_snapshot_isolation` on), two requests writing the same new key at once no longer fail with error 1020 ("Record has changed since last read"): a value write that opens its own transaction retries it in a fresh one, up to three attempts. Inside a caller's transaction the error is still rethrown, because only the caller can restart it.
+- The docs now say that `DB::transaction()` and the `HasSettings` purge are atomic with the caller's writes only when the settings use the same database connection.
+
+### Changed
+
+- Every PHP file declares `strict_types=1`. Package code already passed exact types, so nothing a caller passes is converted differently.
+- `illuminate/cache` and `illuminate/events` are required explicitly; the package always used them.
+- In the published configuration, `types` now follows `cache`. A configuration you already published keeps working.
+- CI runs the database tests on MySQL 8.4, MariaDB 11.8 and PostgreSQL 16 inside the staged build, before its final required check.
+- The upgrade guide is the last docs section, as `#upgrade-guide`, and covers moving between Laravel lines.
+
+### Compatibility
+
+- Behavior change from 10.0.x: in a locale with package translations (Arabic), exception messages and command output are now translated. English messages are unchanged, word for word.
+
 ## 10.0.0 - 2026-11-10
 
 First release of the Laravel 10 line, built from 9.0.0.
