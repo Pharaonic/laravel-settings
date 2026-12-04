@@ -90,8 +90,6 @@ final class UniqueViolationTest extends TestCase
 
     /**
      * @param  array<int, mixed>  $errorInfo
-     */
-    /**
      * @param  array<int, mixed>  $bindings
      */
     private static function exception(string $message, array $errorInfo, array $bindings = []): QueryException
