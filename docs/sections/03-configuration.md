@@ -7,14 +7,14 @@ return [
     'connection' => env('SETTINGS_DB_CONNECTION'),
     'table' => env('SETTINGS_DB_TABLE', 'settings'),
 
-    'types' => [
-        'casting' => 'strict', // strict or safe
-    ],
-
     'cache' => [
         'enabled' => env('SETTINGS_CACHE', true),
         'store' => env('SETTINGS_CACHE_STORE'),
         'ttl' => null,
+    ],
+
+    'types' => [
+        'casting' => 'strict', // strict or safe
     ],
 
     'models' => [
@@ -29,10 +29,10 @@ return [
 | --- | --- | --- |
 | `connection` | `null` | The database connection of the table. `null` uses the default connection. |
 | `table` | `settings` | The table name. The migration and every query use it. |
-| `types.casting` | `strict` | `strict` or `safe` (or a `CastingPolicy` case): how a value that is not already of a setting's type is handled. See [Typed Values](#typed-values). |
 | `cache.enabled` | `true` | Cache each scope's rows. |
 | `cache.store` | `null` | The cache store. `null` uses the default store. |
 | `cache.ttl` | `null` | Seconds an entry lives. `null` keeps it until the next write to the scope. |
+| `types.casting` | `strict` | `strict` or `safe` (or a `CastingPolicy` case): how a value that is not already of a setting's type is handled. See [Typed Values](#typed-values). |
 | `models.purge_on_force_delete` | `false` | Delete a model's settings when `HasSettings` sees it deleted permanently. |
 | `definitions` | `[]` | Optional definitions of important keys. See [Definitions and Validation](#definitions). |
 
