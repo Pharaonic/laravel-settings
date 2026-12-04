@@ -6,6 +6,7 @@ All notable changes to this project are documented here.
 
 ### Added
 
+- Supports PHP 8.6.
 - Laravel Boost resources: a `resources/boost/guidelines/core.blade.php` guideline and a `settings-development` skill, installed into your coding agent by `php artisan boost:install`. The docs have an AI Ready section.
 
 ### Changed
