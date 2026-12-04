@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
 use InvalidArgumentException;
 use LogicException;
+use PDOException;
 use Pharaonic\Laravel\Settings\Enums\SettingType;
 use Pharaonic\Laravel\Settings\Exceptions\CorruptSettingValueException;
 use Pharaonic\Laravel\Settings\Exceptions\InvalidIdentifierException;
@@ -19,6 +20,7 @@ use Pharaonic\Laravel\Settings\Exceptions\SettingTypeMismatchException;
 use Pharaonic\Laravel\Settings\Exceptions\UnscopedSettingQueryException;
 use Pharaonic\Laravel\Settings\Exceptions\UnsupportedSettingValueException;
 use Pharaonic\Laravel\Settings\Models\Setting;
+use Pharaonic\Laravel\Settings\Support\ConcurrencyError;
 use Pharaonic\Laravel\Settings\Support\Definition;
 use Pharaonic\Laravel\Settings\Support\Identifier;
 use Pharaonic\Laravel\Settings\Support\MessageTranslator;
@@ -41,9 +43,15 @@ use Pharaonic\Laravel\Settings\Support\ValueCodec;
 class SettingBuilder extends Builder
 {
     /**
+     * How many times a value write's own transaction runs at most, when a
+     * deadlock, lock timeout or snapshot conflict ends it (see transaction()).
+     */
+    private const ATTEMPTS = 5;
+
+    /**
      * How many times an insert that lost a race is retried.
      */
-    private const ATTEMPTS = 3;
+    private const INSERT_ATTEMPTS = 3;
 
     /**
      * The identifier of the scope set by for().
@@ -404,7 +412,7 @@ class SettingBuilder extends Builder
 
                     return $setting;
                 } catch (QueryException $exception) {
-                    if (! UniqueViolation::matches($exception) || $attempt >= self::ATTEMPTS) {
+                    if (! UniqueViolation::matches($exception) || $attempt >= self::INSERT_ATTEMPTS) {
                         throw $exception;
                     }
                 }
@@ -595,11 +603,16 @@ class SettingBuilder extends Builder
 
     /**
      * Run the callback in a transaction of the settings connection. When no
-     * outer transaction is open, deadlocks and MariaDB snapshot conflicts
-     * (error 1020, see SnapshotConflict) retry it; inside a caller's
-     * transaction they are rethrown, because only the caller can restart it.
-     * A retry after a snapshot conflict locks rows before reading them, so
-     * it makes no plain read for a locking read to conflict with.
+     * outer transaction is open, a deadlock, a lock wait timeout, a busy
+     * SQLite database or a MariaDB snapshot conflict (error 1020, see
+     * SnapshotConflict) runs it again in a fresh transaction, after a short,
+     * growing, jittered pause, up to ATTEMPTS runs in all. The package
+     * decides this from the driver's error (see ConcurrencyError) and passes
+     * no attempts to Laravel's transaction(), whose own retry matches the
+     * exception message and differs between Laravel lines. Inside a caller's
+     * transaction the error is rethrown, because only the caller can restart
+     * it. A retry after a snapshot conflict locks rows before reading them,
+     * so it makes no plain read for a locking read to conflict with.
      *
      * @template TReturn
      *
@@ -619,13 +632,22 @@ class SettingBuilder extends Builder
             for ($attempt = 1; ; $attempt++) {
                 try {
                     return $this->attempt($connection, $callback);
-                } catch (QueryException $exception) {
-                    // Laravel has rolled the transaction back.
-                    if ($attempt >= self::ATTEMPTS || ! SnapshotConflict::matches($exception)) {
+                } catch (PDOException $exception) {
+                    // Laravel has rolled the transaction back. A QueryException,
+                    // or Laravel's DeadlockException when a nested transaction
+                    // (the insert's savepoint) failed.
+                    $query = ConcurrencyError::query($exception);
+
+                    if ($query === null || ! ConcurrencyError::matches($query) || $attempt >= self::ATTEMPTS) {
                         throw $exception;
                     }
 
-                    $this->lockFirst = true;
+                    if (SnapshotConflict::matches($query)) {
+                        $this->lockFirst = true;
+                    }
+
+                    // A short, growing, jittered pause, so racing writers stop colliding.
+                    usleep(random_int(5000, 20000) * $attempt);
                 }
             }
         } finally {
@@ -634,8 +656,8 @@ class SettingBuilder extends Builder
     }
 
     /**
-     * One transaction of the callback; Laravel retries deadlocks itself when
-     * no outer transaction is open.
+     * One transaction of the callback, run once: the retries are
+     * transaction()'s.
      *
      * @template TReturn
      *
@@ -656,7 +678,7 @@ class SettingBuilder extends Builder
             }
 
             return $callback();
-        }, self::ATTEMPTS);
+        });
     }
 
     /**
