@@ -9,6 +9,8 @@ badges:
     color: purple
   - label: "{package.downloadsShort}+ downloads"
     color: blue
+  - label: AI Ready · Laravel Boost
+    color: violet
 eyebrow: "{package.name}"
 title: Settings that keep
 highlight: their type
@@ -27,4 +29,4 @@ labels:
   copied: Copied!
 ---
 
-{package.name} stores application settings for the whole application, a named scope, or any Eloquent model, through a real `Setting` model. Every setting keeps its type, reads fall back from branch to company to global only when you ask, and the cache is forgotten only after your transaction commits.
+{package.name} stores application settings for the whole application, a named scope, or any Eloquent model, through a real `Setting` model. Every setting keeps its type, reads fall back from branch to company to global only when you ask, and the cache is forgotten only after your transaction commits. It is AI ready: `php artisan boost:install` teaches your coding agent the whole package through Laravel Boost.
