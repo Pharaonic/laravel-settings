@@ -30,6 +30,10 @@ Yes. A model's scope is its morph class and key, such as `company:12`, so `setti
 
 Run `php artisan settings:migrate-legacy` for a report, then again with `--apply`. It converts the old table side by side and keeps a backup.
 
+## Is {package.name} AI ready?
+
+Yes. It ships a Laravel Boost guideline and a `settings-development` skill. Run `php artisan boost:install` in an application that uses Laravel Boost, and your coding agent (Claude Code, Cursor, Codex, Copilot…) learns the package's scopes, typed values and API.
+
 ## Is {package.name} free to use?
 
 Yes. {package.name} is open source under the {package.license} license, so you can use it in personal and commercial projects.
