@@ -19,13 +19,13 @@ breadcrumbs:
 card:
   topic: configuration
   icon: database
-  tags: settings preferences typed settings user settings tenant settings company settings eloquent model scopes fallback validation cache
+  tags: settings preferences typed settings user settings tenant settings company settings eloquent model scopes fallback validation cache ai-ready laravel-boost
   description: Typed settings for the whole application, any named scope, or any Eloquent model, stored through a real Setting model with explicit fallback, definitions and validation.
 
 seo:
   title: "{package.fullName} - Typed Settings Package"
   description: "{package.name} is a Laravel package for typed application settings, global, named or per model, stored through an Eloquent Setting model with explicit fallback and validation. {package.downloadsShort}+ downloads, {package.license} licensed."
-  keywords: laravel settings, laravel preferences, typed settings, user settings, tenant settings, eloquent settings, laravel package
+  keywords: laravel settings, laravel preferences, typed settings, user settings, tenant settings, eloquent settings, laravel package, laravel boost, ai ready
   author: Pharaonic
   images:
     - "{package.cover}"
