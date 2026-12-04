@@ -30,7 +30,7 @@ php artisan vendor:publish --tag=settings-migrations
 ```
 
 :::warning Upgrading from 1.x
-If your application already has the `settings` table from version 1.x, `migrate` does not touch it: the migration keeps its 1.x file name, so it never runs again. Convert the table with `php artisan settings:migrate-legacy`, as described in [Upgrading from 1.x](#upgrading).
+If your application already has the `settings` table from version 1.x, `migrate` does not touch it: the migration keeps its 1.x file name, so it never runs again. Convert the table with `php artisan settings:migrate-legacy`, as described in the [Upgrade Guide](#upgrade-guide).
 :::
 
 ### Publish Configuration
@@ -42,6 +42,16 @@ php artisan vendor:publish --tag=settings-config
 ```
 
 The file is published to `config/pharaonic/settings.php`.
+
+### Publish Translations
+
+Exception messages and the output of `settings:migrate-legacy` are translated in English and Arabic, in the current application locale. Publish the language files to change a message:
+
+```bash title="Terminal" no-line-numbers
+php artisan vendor:publish --tag=settings-translations
+```
+
+They are published to `resources/lang/vendor/settings/{locale}/messages.php`; any other locale can be added there.
 
 :::success Installation Complete
 You're all set! Store your first value with `settings()->setValue('site.name', 'My Site')`.

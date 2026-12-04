@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use Illuminate\Support\Facades\DB;
 use Pharaonic\Laravel\Settings\Builders\SettingBuilder;
 use Pharaonic\Laravel\Settings\Exceptions\InvalidIdentifierException;
