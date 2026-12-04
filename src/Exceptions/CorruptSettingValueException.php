@@ -1,7 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Pharaonic\Laravel\Settings\Exceptions;
 
+use Pharaonic\Laravel\Settings\Support\MessageTranslator;
 use UnexpectedValueException;
 
 /**
@@ -12,10 +15,6 @@ final class CorruptSettingValueException extends UnexpectedValueException
 {
     public function __construct(string $key, string $identifier)
     {
-        parent::__construct(sprintf(
-            'The stored value of the setting [%s] of the [%s] scope is not valid JSON written by pharaonic/laravel-settings.',
-            $key,
-            $identifier
-        ));
+        parent::__construct(MessageTranslator::translate('corrupt_value', ['key' => $key, 'identifier' => $identifier]));
     }
 }
