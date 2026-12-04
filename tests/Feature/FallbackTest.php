@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use Pharaonic\Laravel\Settings\Models\Setting;
 use Pharaonic\Laravel\Settings\Tests\Fixtures\Branch;
 use Pharaonic\Laravel\Settings\Tests\Fixtures\Company;

@@ -64,4 +64,6 @@ The type and nullability of a stored row can only change through `$setting->rety
 
 :::info Concurrency
 Writes run in a transaction under a row lock. A new key is inserted inside a savepoint; when another request inserts the same key first, the unique `(identifier, key)` index refuses the second row, and the write validates against the row that won. So two requests can never leave two rows, or flip a type. A plain `$setting->save()` validates against the state it loaded, without a lock; use `setValue()` when requests may race.
+
+On MariaDB 11.6 and later, where `innodb_snapshot_isolation` is on by default, the losing write fails with error 1020 ("Record has changed since last read"), and the package retries it in a fresh transaction. Inside your own `DB::transaction()` the package cannot restart your transaction, so the exception reaches you: a `QueryException`, or Laravel's `DeadlockException`. Laravel 13 counts error 1020 as a concurrency error, so `DB::transaction($callback, 3)` retries your transaction.
 :::

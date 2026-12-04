@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use Illuminate\Container\Container;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -210,6 +212,46 @@ test('no pending invalidation is left behind', function () {
     $pending->setAccessible(true);
     $map = $pending->getValue();
 
+    $this->assertTrue($map === null || count($map) === 0);
+});
+
+test('consecutive jobs in one worker keep no state between them', function () {
+    $base = Container::getInstance();
+    $pending = new ReflectionProperty(ScopeCache::class, 'pending');
+    $pending->setAccessible(true);
+
+    // Each job runs in its own clone of the booted application, as a
+    // queue worker or Octane does, on the same database connection.
+    $job = function (callable $work) use ($base) {
+        Container::setInstance(clone $this->app);
+
+        try {
+            return $work();
+        } finally {
+            Container::setInstance($base);
+        }
+    };
+
+    $job(function (): void {
+        DB::beginTransaction();
+        settings()->setValue('theme', 'dark');
+        DB::rollBack();
+    });
+
+    $this->assertNull($job(fn () => settings()->getValue('theme')));
+
+    $job(fn () => settings()->setValue('theme', 'light'));
+    $this->assertSame('light', $job(fn () => settings()->getValue('theme')));
+
+    $job(function (): void {
+        DB::transaction(function (): void {
+            settings()->setValue('theme', 'blue');
+        });
+    });
+
+    $this->assertSame('blue', $job(fn () => settings()->getValue('theme')));
+
+    $map = $pending->getValue();
     $this->assertTrue($map === null || count($map) === 0);
 });
 

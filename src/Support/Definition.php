@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Pharaonic\Laravel\Settings\Support;
 
 use Illuminate\Support\Facades\Config;
@@ -45,20 +47,20 @@ final class Definition
         $definition = $definitions[$key];
 
         if (! is_array($definition)) {
-            throw SettingDefinitionException::invalid($key, 'it must be an array');
+            throw SettingDefinitionException::invalid($key, MessageTranslator::translate('definition_not_array'));
         }
 
         $type = $definition['type'] ?? null;
         $type = $type instanceof SettingType ? $type : (is_string($type) ? SettingType::tryFrom($type) : null);
 
         if ($type === null) {
-            throw SettingDefinitionException::invalid($key, 'type must be one of '.implode(', ', array_column(SettingType::cases(), 'value')));
+            throw SettingDefinitionException::invalid($key, MessageTranslator::translate('definition_type', ['types' => implode(', ', array_column(SettingType::cases(), 'value'))]));
         }
 
         $nullable = $definition['nullable'] ?? false;
 
         if (! is_bool($nullable)) {
-            throw SettingDefinitionException::invalid($key, 'nullable must be a boolean');
+            throw SettingDefinitionException::invalid($key, MessageTranslator::translate('definition_nullable'));
         }
 
         $casting = $definition['casting'] ?? null;
@@ -67,25 +69,25 @@ final class Definition
             $casting = $casting instanceof CastingPolicy ? $casting : (is_string($casting) ? CastingPolicy::tryFrom($casting) : null);
 
             if ($casting === null) {
-                throw SettingDefinitionException::invalid($key, 'casting must be strict or safe');
+                throw SettingDefinitionException::invalid($key, MessageTranslator::translate('definition_casting'));
             }
         }
 
         $rules = $definition['rules'] ?? [];
 
         if (! is_array($rules) && ! is_string($rules)) {
-            throw SettingDefinitionException::invalid($key, 'rules must be a string or an array of rules');
+            throw SettingDefinitionException::invalid($key, MessageTranslator::translate('definition_rules'));
         }
 
         // Fail closed: storing the value as plaintext would break the promise.
         if (($definition['encrypted'] ?? false) !== false) {
-            throw SettingDefinitionException::invalid($key, 'encrypted settings are not supported by this release');
+            throw SettingDefinitionException::invalid($key, MessageTranslator::translate('definition_encrypted'));
         }
 
         $unknown = array_diff(array_keys($definition), ['type', 'nullable', 'default', 'casting', 'rules', 'encrypted']);
 
         if ($unknown !== []) {
-            throw SettingDefinitionException::invalid($key, 'unknown option ['.implode(', ', $unknown).']');
+            throw SettingDefinitionException::invalid($key, MessageTranslator::translate('definition_unknown_option', ['options' => implode(', ', $unknown)]));
         }
 
         $hasDefault = array_key_exists('default', $definition);
@@ -93,14 +95,14 @@ final class Definition
 
         if ($hasDefault) {
             if ($default === null && ! $nullable) {
-                throw SettingDefinitionException::invalid($key, 'the default is null but the setting is not nullable');
+                throw SettingDefinitionException::invalid($key, MessageTranslator::translate('definition_null_default'));
             }
 
             if ($default !== null) {
                 try {
                     $default = TypeNormalizer::normalize($default, $type, CastingPolicy::STRICT, $key, 'definition');
                 } catch (SettingTypeMismatchException) {
-                    throw SettingDefinitionException::invalid($key, "the default is not of type {$type->value}");
+                    throw SettingDefinitionException::invalid($key, MessageTranslator::translate('definition_default_type', ['type' => $type->value]));
                 }
             }
         }
@@ -121,7 +123,7 @@ final class Definition
         $policy = $policy instanceof CastingPolicy ? $policy : (is_string($policy) ? CastingPolicy::tryFrom($policy) : null);
 
         if ($policy === null) {
-            throw new SettingDefinitionException('The pharaonic.settings.types.casting option must be strict or safe.');
+            throw new SettingDefinitionException(MessageTranslator::translate('casting_option'));
         }
 
         return $policy;
