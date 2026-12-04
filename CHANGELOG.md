@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## 13.2.0 - Unreleased
 
+### Added
+
+- Laravel Boost resources: a `resources/boost/guidelines/core.blade.php` guideline and a `settings-development` skill, installed into your coding agent by `php artisan boost:install`. The docs have an AI Ready section.
+
 ### Changed
 
 - A value write that opens its own transaction retries it up to five times in all, after a short, growing, random pause, whatever ended it: a deadlock, a lock wait timeout, a busy SQLite database or MariaDB's error 1020. Before, Laravel retried deadlocks up to three times and the package retried error 1020 up to three times on top, without a pause.

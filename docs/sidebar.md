@@ -11,6 +11,7 @@
   - [Fallback](#fallback)
   - [Eloquent Model](#eloquent)
   - [Caching](#caching)
+  - [AI Ready](#ai-ready)
 - API Reference
   - [Reference](#api-reference)
 - Examples
