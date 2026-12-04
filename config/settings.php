@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
     /**
      * The database connection that stores the settings. Null uses the default
@@ -13,16 +15,6 @@ return [
     'table' => env('SETTINGS_DB_TABLE', 'settings'),
 
     /**
-     * How a value that is not already of a setting's type is handled: `strict`
-     * refuses it, `safe` converts the few unambiguous cases listed in the docs
-     * (such as the string "20" for an integer setting) and refuses the rest.
-     * A definition may set its own `casting`.
-     */
-    'types' => [
-        'casting' => 'strict',
-    ],
-
-    /**
      * Each scope's rows are cached as one entry, forgotten after a write to
      * that scope commits. `store` null uses the default cache store, and `ttl`
      * (seconds) null keeps the entry until the next write.
@@ -31,6 +23,16 @@ return [
         'enabled' => env('SETTINGS_CACHE', true),
         'store' => env('SETTINGS_CACHE_STORE'),
         'ttl' => null,
+    ],
+
+    /**
+     * How a value that is not already of a setting's type is handled: `strict`
+     * refuses it, `safe` converts the few unambiguous cases listed in the docs
+     * (such as the string "20" for an integer setting) and refuses the rest.
+     * A definition may set its own `casting`.
+     */
+    'types' => [
+        'casting' => 'strict',
     ],
 
     /**
