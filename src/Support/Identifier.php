@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Pharaonic\Laravel\Settings\Support;
 
 use Illuminate\Database\Eloquent\Model;
@@ -49,10 +51,7 @@ final class Identifier
         $key = $model->getKey();
 
         if (($saved && ! $model->exists) || (! is_int($key) && (! is_string($key) || $key === ''))) {
-            throw new InvalidIdentifierException(sprintf(
-                'The settings model [%s] must be saved with a string or integer key.',
-                get_class($model)
-            ));
+            throw new InvalidIdentifierException(MessageTranslator::translate('invalid_model', ['model' => get_class($model)]));
         }
 
         return self::check($model->getMorphClass().':'.$key);
@@ -64,10 +63,7 @@ final class Identifier
     public static function check(string $identifier): string
     {
         if ($identifier === '' || preg_match('//u', $identifier) !== 1 || mb_strlen($identifier) > self::MAX_LENGTH) {
-            throw new InvalidIdentifierException(sprintf(
-                'The settings identifier must be null, a saved model, or a UTF-8 string of 1 to %d characters.',
-                self::MAX_LENGTH
-            ));
+            throw new InvalidIdentifierException(MessageTranslator::translate('invalid_identifier', ['max' => self::MAX_LENGTH]));
         }
 
         return $identifier;
@@ -79,15 +75,11 @@ final class Identifier
     public static function key(string $key): string
     {
         if (preg_match('//u', $key) !== 1) {
-            throw new InvalidSettingKeyException('The setting key must be valid UTF-8.');
+            throw new InvalidSettingKeyException(MessageTranslator::translate('invalid_key_encoding'));
         }
 
         if ($key === '' || in_array('', explode('.', $key), true) || mb_strlen($key) > self::MAX_LENGTH) {
-            throw new InvalidSettingKeyException(sprintf(
-                'The setting key [%s] must be 1 to %d characters without empty dot segments.',
-                $key,
-                self::MAX_LENGTH
-            ));
+            throw new InvalidSettingKeyException(MessageTranslator::translate('invalid_key', ['key' => $key, 'max' => self::MAX_LENGTH]));
         }
 
         return $key;

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Pharaonic\Laravel\Settings\Console;
 
 use Illuminate\Console\Command;
@@ -14,6 +16,7 @@ use Pharaonic\Laravel\Settings\Enums\SettingType;
 use Pharaonic\Laravel\Settings\Models\Setting;
 use Pharaonic\Laravel\Settings\Support\Definition;
 use Pharaonic\Laravel\Settings\Support\Identifier;
+use Pharaonic\Laravel\Settings\Support\MessageTranslator;
 use Pharaonic\Laravel\Settings\Support\ScopeCache;
 use Pharaonic\Laravel\Settings\Support\TypeNormalizer;
 use Pharaonic\Laravel\Settings\Support\ValueCodec;
@@ -67,7 +70,7 @@ final class MigrateLegacySettingsCommand extends Command
         $ambiguous = $this->stringOption('ambiguous');
 
         if (! in_array($duplicates, ['fail', 'latest'], true) || ! in_array($ambiguous, ['fail', 'string', 'decode'], true)) {
-            $this->error('--duplicates takes fail or latest, and --ambiguous takes fail, string or decode.');
+            $this->error(self::message('invalid_policies'));
 
             return 1;
         }
@@ -78,7 +81,7 @@ final class MigrateLegacySettingsCommand extends Command
         $backup = $this->stringOption('backup') ?: $table.'_legacy';
 
         if (! $schema->hasTable($table)) {
-            $this->error("The [{$table}] table does not exist; a fresh install only needs `php artisan migrate`.");
+            $this->error(self::message('missing_table', ['table' => $table]));
 
             return 1;
         }
@@ -88,17 +91,17 @@ final class MigrateLegacySettingsCommand extends Command
         }, $schema->getColumnListing($table));
 
         if (array_diff(['identifier', 'key', 'type', 'nullable', 'value'], $columns) === []) {
-            $this->info("The [{$table}] table already has the pharaonic/laravel-settings 2 schema; nothing to convert.");
+            $this->info(self::message('already_converted', ['table' => $table]));
 
             if ($schema->hasTable($backup)) {
-                $this->line("The 1.x rows are kept in [{$backup}].");
+                $this->line(self::message('backup_kept', ['backup' => $backup]));
             }
 
             return 0;
         }
 
         if (array_diff(['name', 'value', 'settingable_type', 'settingable_id'], $columns) !== []) {
-            $this->error("The [{$table}] table has neither the 1.x nor the 2 schema of pharaonic/laravel-settings; it is left as it is.");
+            $this->error(self::message('unknown_schema', ['table' => $table]));
 
             return 1;
         }
@@ -116,19 +119,19 @@ final class MigrateLegacySettingsCommand extends Command
         $this->report($rows, $read, $dropped);
 
         if ($this->problems !== []) {
-            $this->error(count($this->problems).' row(s) block the conversion; nothing was changed. Fix them, or choose a policy with --duplicates, --ambiguous or --map.');
+            $this->error(self::message('blocked', ['count' => count($this->problems)]));
 
             return 1;
         }
 
         if (! $this->option('apply')) {
-            $this->info('Dry run: nothing was changed. Run the command again with --apply to convert the table.');
+            $this->info(self::message('dry_run'));
 
             return 0;
         }
 
         if ($schema->hasTable($backup)) {
-            $this->error("The backup table [{$backup}] already exists; choose another name with --backup.");
+            $this->error(self::message('backup_exists', ['backup' => $backup]));
 
             return 1;
         }
@@ -196,7 +199,7 @@ final class MigrateLegacySettingsCommand extends Command
             }
 
             if ($duplicates === 'fail') {
-                $this->problems[] = [$id, $identifier, $name, 'also stored by row '.$rows[$slot]['id'].' (--duplicates=latest keeps the most recently updated one)'];
+                $this->problems[] = [$id, $identifier, $name, self::message('duplicate', ['id' => $rows[$slot]['id']])];
 
                 continue;
             }
@@ -230,7 +233,7 @@ final class MigrateLegacySettingsCommand extends Command
         }
 
         if ($type === null || $type === '' || $key === null || $key === '') {
-            $this->problems[] = [$id, '?', $name, 'settingable_type and settingable_id must both be set or both be empty'];
+            $this->problems[] = [$id, '?', $name, self::message('half_set_model')];
 
             return null;
         }
@@ -242,7 +245,7 @@ final class MigrateLegacySettingsCommand extends Command
         } elseif (Relation::getMorphedModel($type) !== null) {
             $prefix = $type;
         } else {
-            $this->problems[] = [$id, $type.':'.$key, $name, "the model type [{$type}] is not a class or morph alias; map it with --map=\"{$type}=prefix\""];
+            $this->problems[] = [$id, $type.':'.$key, $name, self::message('unknown_model_type', ['type' => $type])];
 
             return null;
         }
@@ -272,7 +275,7 @@ final class MigrateLegacySettingsCommand extends Command
         $value = $raw === null ? null : self::text($raw);
 
         if (is_string($value) && preg_match('//u', $value) !== 1) {
-            $this->problems[] = [$id, $identifier, $key, 'the value is not valid UTF-8'];
+            $this->problems[] = [$id, $identifier, $key, self::message('invalid_utf8')];
 
             return null;
         }
@@ -280,21 +283,21 @@ final class MigrateLegacySettingsCommand extends Command
         if (is_string($value) && $value !== '' && ($value[0] === '{' || $value[0] === '[')) {
             $decoded = json_decode($value, true);
             $valid = json_last_error() === JSON_ERROR_NONE && is_array($decoded);
-            $kind = $valid ? ($value[0] === '{' ? 'JSON object' : 'JSON array') : 'JSON-like text';
+            $kind = self::message($valid ? ($value[0] === '{' ? 'json_object' : 'json_array') : 'json_like_text');
 
             if ($policy === 'fail') {
-                $this->problems[] = [$id, $identifier, $key, "the value is {$kind}, which 1.x may have meant as text or JSON (--ambiguous=string or decode)"];
+                $this->problems[] = [$id, $identifier, $key, self::message('ambiguous_value', ['kind' => $kind])];
 
                 return null;
             }
 
             if ($policy === 'decode' && ! $valid) {
-                $this->problems[] = [$id, $identifier, $key, 'the value starts like JSON but is not valid JSON, so --ambiguous=decode cannot decode it (--ambiguous=string keeps the text)'];
+                $this->problems[] = [$id, $identifier, $key, self::message('undecodable')];
 
                 return null;
             }
 
-            $this->ambiguous[] = [$id, $identifier, $key, $kind, $policy === 'decode' ? 'stored as an array' : 'stored as text'];
+            $this->ambiguous[] = [$id, $identifier, $key, $kind, self::message($policy === 'decode' ? 'stored_as_array' : 'stored_as_text')];
             $value = $policy === 'decode' ? $decoded : $value;
         }
 
@@ -307,7 +310,7 @@ final class MigrateLegacySettingsCommand extends Command
 
         if ($value === null) {
             if (! $definition->nullable) {
-                $this->problems[] = [$id, $identifier, $key, 'the value is null, but the definition is not nullable'];
+                $this->problems[] = [$id, $identifier, $key, self::message('null_not_nullable')];
 
                 return null;
             }
@@ -318,7 +321,7 @@ final class MigrateLegacySettingsCommand extends Command
         try {
             $value = TypeNormalizer::normalize($value, $definition->type, CastingPolicy::SAFE, $key, $identifier);
         } catch (InvalidArgumentException) {
-            $this->problems[] = [$id, $identifier, $key, "the value cannot be safely converted to the defined type [{$definition->type}]"];
+            $this->problems[] = [$id, $identifier, $key, self::message('unconvertible', ['type' => $definition->type])];
 
             return null;
         }
@@ -340,26 +343,26 @@ final class MigrateLegacySettingsCommand extends Command
 
         ksort($scopes, SORT_STRING);
 
-        $this->line("Legacy rows read: {$read}. Rows to write: ".count($rows).'. Scopes: '.count($scopes).'.');
+        $this->line(self::message('summary', ['read' => $read, 'rows' => count($rows), 'scopes' => count($scopes)]));
 
         if ($scopes !== []) {
-            $this->table(['Scope', 'Rows'], array_map(function ($identifier, $count) {
+            $this->table([self::message('column_scope'), self::message('column_rows')], array_map(function ($identifier, $count) {
                 return [$identifier, (string) $count];
             }, array_keys($scopes), $scopes));
         }
 
         if ($this->ambiguous !== []) {
-            $this->warn('Values that may be JSON or text:');
-            $this->table(['Legacy id', 'Scope', 'Key', 'Value', 'Result'], $this->ambiguous);
+            $this->warn(self::message('ambiguous_heading'));
+            $this->table([self::message('column_legacy_id'), self::message('column_scope'), self::message('column_key'), self::message('column_value'), self::message('column_result')], $this->ambiguous);
         }
 
         if ($dropped !== []) {
             sort($dropped, SORT_NATURAL);
-            $this->warn('Duplicate rows left out (they stay in the backup table): '.implode(', ', $dropped).'.');
+            $this->warn(self::message('duplicates_dropped', ['ids' => implode(', ', $dropped)]));
         }
 
         if ($this->problems !== []) {
-            $this->table(['Legacy id', 'Scope', 'Key', 'Problem'], $this->problems);
+            $this->table([self::message('column_legacy_id'), self::message('column_scope'), self::message('column_key'), self::message('column_problem')], $this->problems);
         }
     }
 
@@ -388,13 +391,13 @@ final class MigrateLegacySettingsCommand extends Command
             $written = self::checksum($this->written($connection, $table));
 
             if ($expected !== $written) {
-                throw new RuntimeException("The rows read back from [{$table}] do not match the converted rows.");
+                throw new RuntimeException(self::message('read_back_mismatch', ['table' => $table]));
             }
         } catch (Throwable $exception) {
             $schema->dropIfExists($table);
             $schema->rename($backup, $table);
 
-            $this->error("The conversion failed and was undone: [{$backup}] is back as [{$table}].");
+            $this->error(self::message('undone', ['backup' => $backup, 'table' => $table]));
 
             throw $exception;
         }
@@ -405,9 +408,9 @@ final class MigrateLegacySettingsCommand extends Command
             $cache->invalidate($connection, $table, $identifier);
         }
 
-        $this->info('Converted '.count($rows)." rows into [{$table}]; the 1.x rows are kept in [{$backup}].");
-        $this->line("Checksum: {$expected}.");
-        $this->line("To undo: drop [{$table}] and rename [{$backup}] back to [{$table}].");
+        $this->info(self::message('converted', ['rows' => count($rows), 'table' => $table, 'backup' => $backup]));
+        $this->line(self::message('checksum', ['checksum' => $expected]));
+        $this->line(self::message('undo', ['table' => $table, 'backup' => $backup]));
 
         return 0;
     }
@@ -486,7 +489,7 @@ final class MigrateLegacySettingsCommand extends Command
             $parts = explode('=', self::text($entry), 2);
 
             if (count($parts) !== 2 || $parts[0] === '' || $parts[1] === '') {
-                throw new InvalidArgumentException('--map takes "LegacyType=prefix", such as --map="App\\User=user".');
+                throw new InvalidArgumentException(self::message('invalid_map'));
             }
 
             $map[$parts[0]] = $parts[1];
@@ -505,6 +508,16 @@ final class MigrateLegacySettingsCommand extends Command
         $value = $this->option($name);
 
         return is_string($value) ? $value : '';
+    }
+
+    /**
+     * A translated message of this command.
+     *
+     * @param  array<string, string|int>  $replace
+     */
+    private static function message(string $key, array $replace = []): string
+    {
+        return MessageTranslator::translate('legacy.'.$key, $replace);
     }
 
     private static function text(mixed $value): string
