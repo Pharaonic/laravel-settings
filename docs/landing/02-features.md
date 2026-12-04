@@ -23,4 +23,7 @@ items:
   - icon: bolt
     title: Transaction-Safe Cache
     text: Each scope is cached on its own and forgotten only after the outermost transaction commits.
+  - icon: bot
+    title: AI Ready
+    text: "Ships a Laravel Boost guideline and a `settings-development` skill, so `php artisan boost:install` teaches Claude Code, Cursor, Codex or Copilot the whole API."
 ---

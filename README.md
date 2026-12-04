@@ -5,6 +5,7 @@
   <a href="https://laravel.com" target="_blank"><img src="https://img.shields.io/static/v1?label=Laravel&message=11.x&color=F05340&style=flat-square" alt="Laravel Version : 11.x"></a>
   <img src="https://img.shields.io/static/v1?label=License&message=MIT&color=brightgreen&style=flat-square" alt="License">
   <img src="https://github.com/Pharaonic/laravel-settings/actions/workflows/build.yml/badge.svg?branch=11.x" alt="Build">
+  <a href="https://pharaonic.dev/packages/laravel/settings#ai-ready" target="_blank"><img src="https://img.shields.io/static/v1?label=AI%20Ready&message=Laravel%20Boost&color=8B5CF6&style=flat-square" alt="AI Ready: Laravel Boost"></a>
   <br>
   <a href="https://packagist.org/packages/Pharaonic/laravel-settings" target="_blank"><img src="https://img.shields.io/static/v1?label=Packagist&message=pharaonic/laravel-settings&color=blue&logo=packagist&logoColor=white" alt="Source"></a>
   <a href="https://packagist.org/packages/pharaonic/laravel-settings" target="_blank"><img src="https://poser.pugx.org/pharaonic/laravel-settings/v" alt="Packagist Version"></a>
@@ -63,6 +64,10 @@ $theme = settings($branch)
 
 Setting::for($company)->where('type', 'string')->get(); // plain Eloquent: Setting models
 ```
+
+## AI Ready
+
+The package ships [Laravel Boost](https://laravel.com/docs/boost) resources: a guideline and a `settings-development` skill. Run `php artisan boost:install` in an application that uses Boost, and your coding agent learns the package. See [AI Ready](https://pharaonic.dev/packages/laravel/settings#ai-ready).
 
 ## Documentation
 
