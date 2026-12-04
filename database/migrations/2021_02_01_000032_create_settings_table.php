@@ -1,8 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
+use Pharaonic\Laravel\Settings\Support\MessageTranslator;
 
 /**
  * One row per scope and key. The scope is the identifier column: "__global__"
@@ -28,12 +31,7 @@ class CreateSettingsTable extends Migration
         $name = is_string($name) && $name !== '' ? $name : 'settings';
 
         if ($schema->hasTable($name)) {
-            throw new RuntimeException(sprintf(
-                'The [%s] table already exists, so pharaonic/laravel-settings cannot create it. '
-                .'A table from pharaonic/laravel-settings 1.x is upgraded with `php artisan settings:migrate-legacy`; '
-                .'any other table needs pharaonic.settings.table set to another name.',
-                $name
-            ));
+            throw new RuntimeException(MessageTranslator::translate('table_exists', ['table' => $name]));
         }
 
         $driver = $schema->getConnection()->getDriverName();

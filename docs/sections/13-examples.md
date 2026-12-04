@@ -72,7 +72,7 @@ DB::transaction(function () use ($company, $plan) {
 });
 ```
 
-If the update fails, the setting is rolled back with it, and other requests never see the new limit before the commit.
+If the update fails, the setting is rolled back with it, and other requests never see the new limit before the commit. This needs the settings on the same connection as the company; with another `pharaonic.settings.connection`, open the transaction on that connection too, or accept that the two writes commit separately.
 
 ### 5. Debugging Where a Value Comes From
 

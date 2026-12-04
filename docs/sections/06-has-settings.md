@@ -41,7 +41,7 @@ $company->settings()->getValue('theme');    // the same as getSetting()
 | Restore | Still there |
 | Permanent delete (`forceDelete()`, or `delete()` without `SoftDeletes`) | Kept, unless `models.purge_on_force_delete` is `true` |
 
-With purging on, the settings are deleted inside the transaction that deletes the model, so a rollback keeps both.
+With purging on, the settings are deleted inside the transaction that deletes the model, so a rollback keeps both. That holds when the settings and the model use the same database connection; with another `connection` configured, the settings are deleted on their own connection and a rollback of the model's transaction does not bring them back.
 
 :::warning Mass deletes
 `Company::query()->where(...)->delete()` fires no model events, so purging cannot see it. Delete the settings of those models before the mass delete, such as `$company->settings()->get()->each->delete()`, so the cache is forgotten as well.
