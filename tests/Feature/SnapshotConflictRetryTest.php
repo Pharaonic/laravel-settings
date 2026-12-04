@@ -15,7 +15,8 @@ use ReflectionMethod;
 /**
  * MariaDB 11.6+ answers a locking read of a row another writer committed
  * after this transaction's first read with error 1020. ConcurrencyTest
- * produces it on a real MariaDB; these tests inject it on every engine.
+ * produces it on a real MariaDB; these tests inject it, and deadlocks, on
+ * every engine.
  */
 final class SnapshotConflictRetryTest extends TestCase
 {
@@ -30,18 +31,26 @@ final class SnapshotConflictRetryTest extends TestCase
      */
     private function failInserts(int $conflicts, ?array $errorInfo = null): void
     {
-        $errorInfo = $errorInfo ?? ['HY000', 1020, "Record has changed since last read in table 'settings'"];
+        $this->failInsertsWith(array_fill(0, $conflicts, $errorInfo ?? ['HY000', 1020, "Record has changed since last read in table 'settings'"]));
+    }
 
-        DB::listen(function (QueryExecuted $query) use (&$conflicts, $errorInfo): void {
+    /**
+     * Make the next inserts fail with these driver errors, one each.
+     *
+     * @param  list<array<int, mixed>>  $errors
+     */
+    private function failInsertsWith(array $errors): void
+    {
+        DB::listen(function (QueryExecuted $query) use (&$errors): void {
             if (stripos($query->sql, 'insert into') !== 0) {
                 return;
             }
 
             $this->inserts++;
 
-            if ($conflicts > 0) {
-                $conflicts--;
+            $errorInfo = array_shift($errors);
 
+            if ($errorInfo !== null) {
                 $previous = new PDOException(is_string($errorInfo[2]) ? $errorInfo[2] : 'injected');
                 $previous->errorInfo = $errorInfo;
 
@@ -80,15 +89,96 @@ final class SnapshotConflictRetryTest extends TestCase
         $this->assertSame(2, Setting::query()->count());
     }
 
-    public function test_it_gives_up_after_three_attempts(): void
+    public function test_it_gives_up_after_five_attempts(): void
     {
-        $this->failInserts(3);
+        $this->failInserts(5);
 
         try {
             settings()->setValue('counter', 1);
             $this->fail('The conflict was not rethrown.');
         } catch (QueryException $exception) {
-            $this->assertSame(3, $this->inserts);
+            $this->assertSame(5, $this->inserts);
+        }
+
+        $this->assertSame(0, Setting::query()->count());
+    }
+
+    public function test_the_fifth_attempt_can_succeed(): void
+    {
+        $this->failInserts(4);
+
+        settings()->setValue('counter', 1);
+
+        $this->assertSame(5, $this->inserts);
+        $this->assertSame(1, settings()->getValue('counter'));
+    }
+
+    /**
+     * @dataProvider concurrencyErrors
+     *
+     * @param  array<int, mixed>  $errorInfo
+     */
+    public function test_a_write_retries_a_concurrency_error_in_a_fresh_transaction(array $errorInfo): void
+    {
+        $this->failInserts(1, $errorInfo);
+
+        settings()->setValue('counter', 1);
+
+        $this->assertSame(2, $this->inserts);
+        $this->assertSame(1, settings()->getValue('counter'));
+        $this->assertSame(1, Setting::query()->count());
+    }
+
+    /**
+     * @return array<string, array{array<int, mixed>}>
+     */
+    public static function concurrencyErrors(): array
+    {
+        return [
+            'mysql deadlock' => [['40001', 1213, 'Deadlock found when trying to get lock; try restarting transaction']],
+            'mysql lock wait timeout' => [['HY000', 1205, 'Lock wait timeout exceeded; try restarting transaction']],
+            'pgsql deadlock' => [['40P01', 7, 'deadlock detected']],
+            'sqlite busy' => [['HY000', 5, 'database is locked']],
+        ];
+    }
+
+    public function test_deadlocks_and_snapshot_conflicts_share_one_budget(): void
+    {
+        $deadlock = ['40001', 1213, 'Deadlock found when trying to get lock; try restarting transaction'];
+        $conflict = ['HY000', 1020, "Record has changed since last read in table 'settings'"];
+        $this->failInsertsWith([$deadlock, $conflict, $deadlock, $conflict, $deadlock]);
+
+        try {
+            settings()->setValue('counter', 1);
+            $this->fail('The error was not rethrown.');
+        } catch (QueryException $exception) {
+            $this->assertSame(5, $this->inserts);
+        }
+
+        $this->assertSame(0, Setting::query()->count());
+    }
+
+    public function test_a_retry_waits_a_short_pause_first(): void
+    {
+        $this->failInserts(1);
+
+        $start = microtime(true);
+        settings()->setValue('counter', 1);
+
+        $this->assertGreaterThanOrEqual(0.005, microtime(true) - $start);
+    }
+
+    public function test_a_deadlock_inside_the_callers_transaction_is_rethrown(): void
+    {
+        $this->failInserts(1, ['40001', 1213, 'Deadlock found when trying to get lock; try restarting transaction']);
+
+        try {
+            DB::transaction(function (): void {
+                settings()->setValue('counter', 1);
+            });
+            $this->fail('The deadlock was not rethrown.');
+        } catch (QueryException $exception) {
+            $this->assertSame(1, $this->inserts);
         }
 
         $this->assertSame(0, Setting::query()->count());
@@ -132,6 +222,19 @@ final class SnapshotConflictRetryTest extends TestCase
             $this->fail('The error was not rethrown.');
         } catch (QueryException $exception) {
             $this->assertStringContainsString('Record has changed since last read', $exception->getMessage());
+            $this->assertSame(1, $this->inserts);
+        }
+    }
+
+    public function test_a_value_imitating_a_deadlock_is_not_retried(): void
+    {
+        $this->failInserts(1, ['HY000', 1105, 'General error']);
+
+        try {
+            settings()->setValue('note', 'Deadlock found when trying to get lock; try restarting transaction');
+            $this->fail('The error was not rethrown.');
+        } catch (QueryException $exception) {
+            $this->assertStringContainsString('Deadlock found when trying to get lock', $exception->getMessage());
             $this->assertSame(1, $this->inserts);
         }
     }
