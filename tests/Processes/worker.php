@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 /*
  * One worker of the concurrency tests: boots the package, waits for the shared
  * start time, then stores the value in the global scope and prints the type it

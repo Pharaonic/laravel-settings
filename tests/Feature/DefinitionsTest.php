@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use Illuminate\Validation\ValidationException;
 use Pharaonic\Laravel\Settings\Enums\SettingType;
 use Pharaonic\Laravel\Settings\Exceptions\SettingDefinitionException;

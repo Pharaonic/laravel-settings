@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Pharaonic\Laravel\Settings\Support;
 
 use Pharaonic\Laravel\Settings\Enums\CastingPolicy;

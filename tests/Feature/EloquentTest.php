@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use Illuminate\Database\Eloquent\Collection;
 use Pharaonic\Laravel\Settings\Builders\SettingBuilder;
 use Pharaonic\Laravel\Settings\Enums\SettingType;

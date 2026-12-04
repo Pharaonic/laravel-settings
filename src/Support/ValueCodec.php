@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Pharaonic\Laravel\Settings\Support;
 
 use JsonException;
@@ -27,7 +29,7 @@ final class ValueCodec
         try {
             return json_encode($value, JSON_PRESERVE_ZERO_FRACTION | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR, self::DEPTH);
         } catch (JsonException) {
-            throw new UnsupportedSettingValueException($key, $identifier, 'unencodable value');
+            throw new UnsupportedSettingValueException($key, $identifier, MessageTranslator::translate('unencodable_value'));
         }
     }
 
@@ -47,12 +49,12 @@ final class ValueCodec
     {
         if (is_array($value)) {
             if ($depth >= self::DEPTH) {
-                throw new UnsupportedSettingValueException($key, $identifier, 'array nested deeper than '.self::DEPTH.' levels');
+                throw new UnsupportedSettingValueException($key, $identifier, MessageTranslator::translate('value_too_deep', ['depth' => self::DEPTH]));
             }
 
             foreach ($value as $nested => $item) {
                 if (is_string($nested) && preg_match('//u', $nested) !== 1) {
-                    throw new UnsupportedSettingValueException($key, $identifier, 'non-UTF-8 array key');
+                    throw new UnsupportedSettingValueException($key, $identifier, MessageTranslator::translate('non_utf8_array_key'));
                 }
 
                 self::ensureSupported($item, $key, $identifier, $depth + 1);
@@ -62,9 +64,9 @@ final class ValueCodec
         }
 
         if (is_float($value) && ! is_finite($value)) {
-            $type = 'non-finite float';
+            $type = MessageTranslator::translate('non_finite_float');
         } elseif (is_string($value) && preg_match('//u', $value) !== 1) {
-            $type = 'non-UTF-8 string';
+            $type = MessageTranslator::translate('non_utf8_string');
         } elseif ($value === null || is_scalar($value)) {
             return;
         } else {
