@@ -10,8 +10,10 @@ use Illuminate\Database\QueryException;
  * Recognizes MariaDB's ER_CHECKREAD (1020, "Record has changed since last
  * read"). With innodb_snapshot_isolation, the default from MariaDB 11.6, a
  * locking read of a row another transaction changed after this transaction's
- * first read fails with it. The SQLSTATE is HY000, so Laravel does not treat
- * it as a concurrency error and never retries the transaction itself.
+ * first read fails with it. The SQLSTATE is HY000; only Laravel 12.29 and
+ * later count it as a concurrency error, matched on the exception message.
+ * ConcurrencyError recognizes it too, so a value write retries it like a
+ * deadlock, and that retry locks rows before reading them.
  *
  * Only the driver code is read, never QueryException::getMessage(), which
  * carries the query's bindings.
